@@ -389,6 +389,7 @@ const roofTexture=new THREE.CanvasTexture(roofCanvas);roofTexture.wrapS=roofText
  for(const side of [-1,1]){const hinge=box('door-iron-hinge',[x+side*.30*scale,.92*scale,front+.105*scale],[.045*scale,.20*scale,.018*scale],mat('#332f29',.7,.18));hinge.castShadow=true;}
  for(const side of [-1,1])box('door-jamb',[x+side*.48*scale,.88*scale,front+.035*scale],[.13*scale,1.82*scale,.16*scale],stoneMat);
  box('door-lintel',[x,1.82*scale,front+.035*scale],[1.08*scale,.16*scale,.16*scale],stoneMat);
+ const cornerMats=[stoneMat,mat('#a08c70',1),mat('#786b58',1)];
  // Arco de pedras talhadas sobre a entrada: blocos radiais discretos, sem monumentalidade romana.
  for(let n=0;n<9;n++){
   const a=(n/8)*Math.PI,arch=box('door-arch-voussoir',[x+Math.cos(a)*.54*scale,(1.80+Math.sin(a)*.43)*scale,front+.125*scale],[.17*scale,.19*scale,.13*scale],cornerMats[(n+1)%cornerMats.length]);
@@ -405,7 +406,6 @@ const roofTexture=new THREE.CanvasTexture(roofCanvas);roofTexture.wrapS=roofText
   box('window-lintel',[wx,1.76*scale,front+.07*scale],[.58*scale,.10*scale,.18*scale],stoneMat);
  }
  // Cantarias irregulares nos cantos da fachada, com variação de altura e relevo.
- const cornerMats=[stoneMat,mat('#a08c70',1),mat('#786b58',1)];
  for(const side of [-1,1]){
   for(let row=0;row<8;row++){
    const yy=.16*scale+row*.285*scale;
