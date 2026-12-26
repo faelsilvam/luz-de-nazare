@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 4.01</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 4.02</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 #cinematicGrade{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 42%,rgba(12,18,23,.22) 100%),linear-gradient(180deg,rgba(12,18,23,.20),transparent 24%,transparent 72%,rgba(12,18,23,.25));mix-blend-mode:multiply}
 .brand{font-size:20px;letter-spacing:.12em;color:#f5ead7;text-shadow:0 2px 3px #000,0 0 18px #0009}
@@ -262,7 +262,37 @@ for(let i=0;i<150;i++){const x=gRand()*1024,y=gRand()*1024,r=18+gRand()*95;const
 for(let i=0;i<26000;i++){const x=gRand()*1024,y=gRand()*1024,r=.35+gRand()*1.7;const v=gRand();gctx.fillStyle=v<.34?'rgba(42,38,28,.25)':v<.68?'rgba(224,205,158,.30)':'rgba(116,91,57,.20)';gctx.beginPath();gctx.ellipse(x,y,r,r*(.45+gRand()*.8),gRand()*Math.PI,0,Math.PI*2);gctx.fill();}
 const groundTexture=new THREE.CanvasTexture(groundCanvas);groundTexture.wrapS=groundTexture.wrapT=THREE.RepeatWrapping;groundTexture.repeat.set(10,10);groundTexture.colorSpace=THREE.SRGBColorSpace;groundTexture.anisotropy=8;
 const groundMat=new THREE.MeshStandardMaterial({color:0xffffff,map:groundTexture,bumpMap:groundTexture,bumpScale:.075,roughness:1});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,90),groundMat);ground.rotation.x=-Math.PI/2;ground.position.y=-.09;scene.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(90,90,120,120),groundMat);
+{
+ const gp=ground.geometry.attributes.position;
+ for(let i=0;i<gp.count;i++){
+  const x=gp.getX(i),z=-gp.getY(i),r=Math.hypot(x,z);
+  const edge=THREE.MathUtils.smoothstep(r,17.5,43);
+  const broad=Math.sin(x*.19+z*.11)*.34+Math.cos(z*.16-x*.09)*.24;
+  const fine=Math.sin(x*.47+z*.31)*.10+Math.cos(z*.39-x*.28)*.07;
+  gp.setZ(i,edge*(.62+broad+fine));
+ }
+ gp.needsUpdate=true;ground.geometry.computeVertexNormals();
+}
+ground.rotation.x=-Math.PI/2;ground.position.y=-.09;ground.receiveShadow=true;scene.add(ground);
+// Céu em gradiente físico-artístico: horizonte quente, alto mais frio e nuvens muito sutis.
+{
+ const skyCanvas=document.createElement('canvas');skyCanvas.width=1024;skyCanvas.height=512;
+ const cx=skyCanvas.getContext('2d'),grad=cx.createLinearGradient(0,0,0,512);
+ grad.addColorStop(0,'#607b88');grad.addColorStop(.42,'#91a6a6');grad.addColorStop(.76,'#c5c3aa');grad.addColorStop(1,'#e0c9a2');
+ cx.fillStyle=grad;cx.fillRect(0,0,1024,512);
+ let seed=19027;const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<34;i++){
+  const x=rand()*1024,y=95+rand()*235,w=35+rand()*150,h=3+rand()*10;
+  const cg=cx.createRadialGradient(x,y,1,x,y,w);
+  cg.addColorStop(0,'rgba(247,239,218,.16)');cg.addColorStop(1,'rgba(247,239,218,0)');
+  cx.fillStyle=cg;cx.beginPath();cx.ellipse(x,y,w,h,rand()*.08,0,Math.PI*2);cx.fill();
+ }
+ const tex=new THREE.CanvasTexture(skyCanvas);tex.colorSpace=THREE.SRGBColorSpace;
+ const sky=new THREE.Mesh(new THREE.SphereGeometry(88,48,32),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide,depthWrite:false,fog:false}));
+ sky.renderOrder=-10;scene.add(sky);
+ camera.far=180;camera.updateProjectionMatrix();
+}
 // Trilha de terra pisada: bordas difusas, marcas de passos e cascalho embutido.
 const pathCanvas=document.createElement('canvas');pathCanvas.width=512;pathCanvas.height=1024;
 const pathCtx=pathCanvas.getContext('2d');const pathGrad=pathCtx.createLinearGradient(0,0,512,0);pathGrad.addColorStop(0,'#897657');pathGrad.addColorStop(.18,'#ad956d');pathGrad.addColorStop(.5,'#bba178');pathGrad.addColorStop(.82,'#a58c66');pathGrad.addColorStop(1,'#806d50');pathCtx.fillStyle=pathGrad;pathCtx.fillRect(0,0,512,1024);
@@ -311,7 +341,7 @@ function box(name,pos,size,material){const m=new THREE.Mesh(new THREE.BoxGeometr
 function hut(x,z,scale=1){
  // Escala arquitetônica ampliada: portas, janelas e objetos crescem juntos, mantendo proporção humana.
  scale*=1.18;
- const stoneCanvas=document.createElement('canvas');stoneCanvas.width=1024;stoneCanvas.height=1024;const stoneCtx=stoneCanvas.getContext('2d');stoneCtx.fillStyle='#b6a58a';stoneCtx.fillRect(0,0,512,512);
+ const stoneCanvas=document.createElement('canvas');stoneCanvas.width=1024;stoneCanvas.height=1024;const stoneCtx=stoneCanvas.getContext('2d');stoneCtx.fillStyle='#b6a58a';stoneCtx.fillRect(0,0,1024,1024);
  let stoneSeed=Math.round((x+30)*913+(z+30)*271+scale*997);const wallRand=()=>{stoneSeed=(stoneSeed*1664525+1013904223)>>>0;return stoneSeed/4294967296;};
 // Reboco gasto de cal e calcário local: alvenaria irregular apenas onde o reboco se perdeu.
 for(let i=0;i<28800;i++){const px=wallRand()*1024,py=wallRand()*1024,v=wallRand();stoneCtx.fillStyle=v<.5?'rgba(92,73,52,.035)':'rgba(248,231,199,.075)';stoneCtx.fillRect(px,py,.6+wallRand()*2,.6+wallRand()*2);}
@@ -1005,6 +1035,7 @@ renderer.info.autoReset=true;
 ground.receiveShadow=true;
 floor.receiveShadow=true;
 window.__luzV400Ready=true;
+window.__luzV402Ready=true;
 
 function animate(){requestAnimationFrame(animate);v378FrameCounter++;const dt=Math.min(clock.getDelta(),.04);
  const v378Now=performance.now();const v378Last=window.__luzV378LastFrame||v378Now;const v378Ms=Math.min(100,v378Now-v378Last);window.__luzV378LastFrame=v378Now;v377FrameSum+=v378Ms/1000;v377FrameCount++;if(++v377QualityTick>=90){const avgMs=(v377FrameSum/v377FrameCount)*1000;v377FrameSum=0;v377FrameCount=0;v377QualityTick=0;const next=avgMs>19?Math.max(.65,v377QualityScale-.09):avgMs<14?Math.min(1,v377QualityScale+.035):v377QualityScale;if(Math.abs(next-v377QualityScale)>.01){v377QualityScale=next;v377ApplyResolution();}}
