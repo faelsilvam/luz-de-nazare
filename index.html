@@ -372,7 +372,7 @@ const roofTexture=new THREE.CanvasTexture(roofCanvas);roofTexture.wrapS=roofText
  wallShape.moveTo(-width/2,0);wallShape.lineTo(width/2,0);wallShape.lineTo(width/2,wallH);wallShape.lineTo(-width/2,wallH);wallShape.closePath();
  const wallGeometry=new THREE.ExtrudeGeometry(wallShape,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:.045*scale,bevelThickness:.04*scale,curveSegments:3});
  wallGeometry.computeVertexNormals();
- const walls=new THREE.Mesh(wallGeometry,wallMat);walls.name='limestone-house-softened';walls.position.set(x,.10*scale,z-depth/2);walls.castShadow=true;walls.receiveShadow=true;scene.add(walls);
+ const walls=new THREE.Mesh(wallGeometry,wallMat);walls.name='limestone-house-softened';walls.position.set(x,.10*scale,z-depth/2-.04*scale);walls.castShadow=true;walls.receiveShadow=true;scene.add(walls);
  const roof=box('flat-stone-roof',[x,2.38*scale,z],[width+.24*scale,.22*scale,depth+.24*scale],roofMat);roof.castShadow=true;roof.receiveShadow=true;
  // Parapeito baixo nas laterais, típico de cobertura plana utilizável.
  for(const side of [-1,1]){
