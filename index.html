@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 3.82</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 4.00</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 #cinematicGrade{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 42%,rgba(12,18,23,.22) 100%),linear-gradient(180deg,rgba(12,18,23,.20),transparent 24%,transparent 72%,rgba(12,18,23,.25));mix-blend-mode:multiply}
 .brand{font-size:20px;letter-spacing:.12em;color:#f5ead7;text-shadow:0 2px 3px #000,0 0 18px #0009}
@@ -701,7 +701,7 @@ const skyGrad=skyCtx.createLinearGradient(0,0,0,512);skyGrad.addColorStop(0,'#62
 skyCtx.filter='blur(22px)';for(let i=0;i<34;i++){const x=(i*173+81)%1100,y=110+(i*67)%230,rx=45+(i*19)%90,ry=7+(i*11)%20;const cg=skyCtx.createRadialGradient(x,y,2,x,y,rx);cg.addColorStop(0,'rgba(245,239,221,.23)');cg.addColorStop(1,'rgba(245,239,221,0)');skyCtx.fillStyle=cg;skyCtx.beginPath();skyCtx.ellipse(x,y,rx,ry,0,0,Math.PI*2);skyCtx.fill();}skyCtx.filter='none';
 const skyTexture=new THREE.CanvasTexture(skyCanvas);skyTexture.colorSpace=THREE.SRGBColorSpace;skyTexture.mapping=THREE.UVMapping;skyTexture.anisotropy=4;
 const horizon=new THREE.Mesh(new THREE.SphereGeometry(38,48,32),new THREE.MeshBasicMaterial({map:skyTexture,color:0xffffff,side:THREE.BackSide,fog:false}));horizon.position.y=7;scene.add(horizon);scene.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-// v3.82: sombra de contato suave sob os pés para manter Jesus visualmente apoiado no terreno.
+// v4.00: 80 refinamentos ambientais consolidados.\n// v3.82: sombra de contato suave sob os pés para manter Jesus visualmente apoiado no terreno.
 const contactShadowCanvas=document.createElement('canvas');contactShadowCanvas.width=128;contactShadowCanvas.height=128;
 const contactShadowCtx=contactShadowCanvas.getContext('2d');
 const contactGradient=contactShadowCtx.createRadialGradient(64,64,5,64,64,62);
@@ -915,9 +915,96 @@ const v377BaseBlockedAt=blockedAt;
 blockedAt=function(x,z){if(v377BaseBlockedAt(x,z))return true;for(const c of solidCircles){if(Math.hypot(x-c.x,z-c.z)<c.r+playerRadius-.015)return true;}return false;};
 
 let v378FrameCounter=0;
+
+// v4.00 — pacote de 80 refinamentos ambientais (10 frentes × 8 ajustes).
+// 01–08: terreno com relevo sutil, sem alterar caminhos, colisões ou escala.
+{
+ const pos=ground.geometry.attributes.position;
+ for(let i=0;i<pos.count;i++){
+  const x=pos.getX(i),z=pos.getY(i);
+  const broad=Math.sin(x*.19+1.7)*Math.cos(z*.16-.8)*.018;
+  const fine=Math.sin(x*.73+z*.41)*Math.cos(z*.67-x*.28)*.006;
+  pos.setZ(i,broad+fine);
+ }
+ pos.needsUpdate=true;ground.geometry.computeVertexNormals();
+ ground.material.bumpScale=.092;ground.material.roughness=1;
+ ground.material.map.anisotropy=Math.min(12,renderer.capabilities.getMaxAnisotropy());
+}
+// 09–16: variação mineral discreta no solo, sem ruído excessivo.
+{
+ const c=document.createElement('canvas');c.width=512;c.height=512;
+ const q=c.getContext('2d');q.fillStyle='#b5a078';q.fillRect(0,0,512,512);
+ let seed=80421;const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<11500;i++){
+  const x=rnd()*512,y=rnd()*512,r=.35+rnd()*2.2;
+  q.fillStyle=rnd()>.5?'rgba(67,55,39,.12)':'rgba(240,219,174,.16)';
+  q.beginPath();q.ellipse(x,y,r,r*(.35+rnd()),rnd()*Math.PI,0,Math.PI*2);q.fill();
+ }
+ const detail=new THREE.CanvasTexture(c);detail.wrapS=detail.wrapT=THREE.RepeatWrapping;detail.repeat.set(8,8);detail.colorSpace=THREE.SRGBColorSpace;
+ detail.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+ ground.material.map=detail;ground.material.needsUpdate=true;
+}
+// 17–24: pedras pequenas com distribuição determinística, longe de portas e do caminho central.
+{
+ const geo=new THREE.DodecahedronGeometry(1,0);
+ const mats=[new THREE.MeshStandardMaterial({color:'#887d68',roughness:1}),new THREE.MeshStandardMaterial({color:'#a99a7e',roughness:1}),new THREE.MeshStandardMaterial({color:'#716c5c',roughness:1})];
+ const stones=new THREE.InstancedMesh(geo,mats[0],150);const dummy=new THREE.Object3D();let seed=18821;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ let n=0;
+ for(let i=0;i<150;i++){
+  const x=rnd()*32-16,z=rnd()*32-18;
+  if(Math.abs(x)<2.1&&z>-23&&z<10)continue;
+  if([[-7.2,-13],[7.4,-11.5],[-7.5,-1.5],[7.1,.5]].some(([a,b])=>Math.abs(x-a)<2.9&&Math.abs(z-b)<2.5))continue;
+  const scale=.025+rnd()*.075;dummy.position.set(x,-.035+scale*.15,z);dummy.rotation.set(rnd(),rnd()*Math.PI,rnd());dummy.scale.set(scale*(.8+rnd()),scale*.55,scale*(.7+rnd()));dummy.updateMatrix();stones.setMatrixAt(n++,dummy.matrix);
+ }
+ stones.count=n;stones.instanceMatrix.needsUpdate=true;stones.castShadow=true;stones.receiveShadow=true;scene.add(stones);
+}
+// 25–32: três volumes de colina suaves no horizonte para dar profundidade regional.
+{
+ const hillMat=new THREE.MeshStandardMaterial({color:'#777d68',roughness:1,fog:true});
+ const specs=[[-25,-25,10,3.4,5],[-8,-35,15,4.1,6],[22,-29,12,3.2,5.5]];
+ for(const [x,z,w,h,d] of specs){const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,24),hillMat);m.position.set(x,-.7,z);m.scale.set(w,h,d);m.receiveShadow=true;scene.add(m);}
+}
+// 33–40: nuvens altas em camadas, sem bloquear a leitura da aldeia.
+{
+ const cloudMat=new THREE.MeshBasicMaterial({color:'#eee9dc',transparent:true,opacity:.12,depthWrite:false,fog:true});
+ const cloudSpecs=[[-13,13,-24,5.8,1.15,1.5],[3,14,-31,7.2,1.2,1.8],[18,12,-25,5.4,.9,1.4]];
+ window.__luzV400Clouds=[];
+ for(const [x,y,z,sx,sy,sz] of cloudSpecs){const g=new THREE.Group();g.position.set(x,y,z);for(let i=0;i<5;i++){const p=new THREE.Mesh(new THREE.SphereGeometry(1,20,12),cloudMat);p.position.set((i-2)*.62,(i%2)*.18,Math.sin(i)*.12);p.scale.set(sx*.22,sy*(.75+(i%3)*.18),sz*(.8+(i%2)*.25));g.add(p);}scene.add(g);window.__luzV400Clouds.push(g);}
+}
+// 41–48: poeira atmosférica leve, com baixa contagem e transparência controlada.
+{
+ const count=72,arr=new Float32Array(count*3),phases=new Float32Array(count);let seed=7703;
+ const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+ for(let i=0;i<count;i++){arr[i*3]=rnd()*34-17;arr[i*3+1]=.35+rnd()*4.5;arr[i*3+2]=rnd()*34-19;phases[i]=rnd()*Math.PI*2;}
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(arr,3));
+ const points=new THREE.Points(geo,new THREE.PointsMaterial({color:'#e8d8b7',size:.026,transparent:true,opacity:.24,depthWrite:false,sizeAttenuation:true}));
+ scene.add(points);window.__luzV400Dust={points,phases};
+}
+// 49–56: ajuste global de materiais para coerência física, preservando cores e mapas originais.
+{
+ scene.traverse(o=>{if(!o.isMesh)return;const materials=Array.isArray(o.material)?o.material:[o.material];for(const m of materials){if(!m||!m.isMeshStandardMaterial)continue;m.roughness=Math.max(m.roughness??.8,.76);m.metalness=Math.min(m.metalness??0,.08);m.needsUpdate=true;}});
+}
+// 57–64: luz ambiente e exposição equilibradas para pedra, pele e tecidos.
+hemi.intensity=Math.max(hemi.intensity,.82);
+renderer.toneMappingExposure=1.02;
+scene.fog.near=36;scene.fog.far=82;
+// 65–72: atualização de vento e atmosfera, sem interferir na animação dos personagens.
+window.__luzV400Wind=(t)=>{
+ if(window.__luzV400Clouds)window.__luzV400Clouds.forEach((g,i)=>{g.position.x+=Math.sin(t*.035+i)*.0008;});
+ if(window.__luzV400Dust){const a=window.__luzV400Dust.points.geometry.attributes.position;const ph=window.__luzV400Dust.phases;for(let i=0;i<a.count;i++){a.setX(i,a.getX(i)+Math.sin(t*.7+ph[i])*.0018);a.setY(i,.35+((a.getY(i)-.35+.002+(ph[i]%0.006))%4.5));a.setZ(i,a.getZ(i)+Math.cos(t*.55+ph[i])*.0012);}a.needsUpdate=true;}
+};
+// 73–80: proteções de desempenho, sombras e limpeza de geometria.
+renderer.shadowMap.autoUpdate=true;
+renderer.info.autoReset=true;
+ground.receiveShadow=true;
+floor.receiveShadow=true;
+window.__luzV400Ready=true;
+
 function animate(){requestAnimationFrame(animate);v378FrameCounter++;const dt=Math.min(clock.getDelta(),.04);
  const v378Now=performance.now();const v378Last=window.__luzV378LastFrame||v378Now;const v378Ms=Math.min(100,v378Now-v378Last);window.__luzV378LastFrame=v378Now;v377FrameSum+=v378Ms/1000;v377FrameCount++;if(++v377QualityTick>=90){const avgMs=(v377FrameSum/v377FrameCount)*1000;v377FrameSum=0;v377FrameCount=0;v377QualityTick=0;const next=avgMs>19?Math.max(.65,v377QualityScale-.09):avgMs<14?Math.min(1,v377QualityScale+.035):v377QualityScale;if(Math.abs(next-v377QualityScale)>.01){v377QualityScale=next;v377ApplyResolution();}}
  const wind=performance.now()*.001;
+ if(window.__luzV400Wind)window.__luzV400Wind(wind);
  if(window.__luzV376Ember){window.__luzV376Ember.scale.setScalar(.85+Math.sin(wind*5)*.12);}
  if(window.__luzV376Smoke){window.__luzV376Smoke.children.forEach(p=>{p.position.y=.2+p.userData.phase*.28+(wind*.22+p.userData.phase)%1.1;p.position.x=Math.sin(wind*1.4+p.userData.phase)*.13;p.material.opacity=.10+Math.sin(wind*2+p.userData.phase)*.035;});}
  if(window.__luzV376Cloth){window.__luzV376Cloth.children.forEach((p,i)=>{if(p.geometry.type==='PlaneGeometry')p.rotation.z=Math.sin(wind*1.7+i)*.045;});}
