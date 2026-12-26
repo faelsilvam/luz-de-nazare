@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 4.02</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>Luz de Nazaré — versão 4.03</title><meta name="theme-color" content="#111923"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="icon" href="./icon.svg" type="image/svg+xml">
 <style>
 #cinematicGrade{position:absolute;inset:0;z-index:1;pointer-events:none;background:radial-gradient(ellipse at 50% 44%,transparent 42%,rgba(12,18,23,.22) 100%),linear-gradient(180deg,rgba(12,18,23,.20),transparent 24%,transparent 72%,rgba(12,18,23,.25));mix-blend-mode:multiply}
 .brand{font-size:20px;letter-spacing:.12em;color:#f5ead7;text-shadow:0 2px 3px #000,0 0 18px #0009}
@@ -338,6 +338,7 @@ for(let side of [-1,1]){
  }
 }
 function box(name,pos,size,material){const m=new THREE.Mesh(new THREE.BoxGeometry(...size),material);m.position.set(...pos);scene.add(m);return m}
+// v4.03 — fachadas com arestas suavizadas e arcos de pedra nas entradas.
 function hut(x,z,scale=1){
  // Escala arquitetônica ampliada: portas, janelas e objetos crescem juntos, mantendo proporção humana.
  scale*=1.18;
@@ -366,7 +367,12 @@ const roofTexture=new THREE.CanvasTexture(roofCanvas);roofTexture.wrapS=roofText
  // Casa retangular de pedra, com telhado plano e proporção habitável do século I.
  const width=3.35*scale,depth=2.75*scale,wallH=2.25*scale,front=z+depth/2;
  const foundation=box('stone-foundation',[x,.10*scale,z],[width+.22*scale,.20*scale,depth+.22*scale],stoneMat);
- const walls=box('limestone-house',[x,1.22*scale,z],[width,2.25*scale,depth],wallMat);
+ // Fachada em malha extrudada com arestas suavizadas: preserva o volume da casa, mas elimina o aspecto de bloco perfeitamente rígido.
+ const wallShape=new THREE.Shape();
+ wallShape.moveTo(-width/2,0);wallShape.lineTo(width/2,0);wallShape.lineTo(width/2,wallH);wallShape.lineTo(-width/2,wallH);wallShape.closePath();
+ const wallGeometry=new THREE.ExtrudeGeometry(wallShape,{depth,steps:1,bevelEnabled:true,bevelSegments:3,bevelSize:.045*scale,bevelThickness:.04*scale,curveSegments:3});
+ wallGeometry.computeVertexNormals();
+ const walls=new THREE.Mesh(wallGeometry,wallMat);walls.name='limestone-house-softened';walls.position.set(x,.10*scale,z-depth/2);walls.castShadow=true;walls.receiveShadow=true;scene.add(walls);
  const roof=box('flat-stone-roof',[x,2.38*scale,z],[width+.24*scale,.22*scale,depth+.24*scale],roofMat);roof.castShadow=true;roof.receiveShadow=true;
  // Parapeito baixo nas laterais, típico de cobertura plana utilizável.
  for(const side of [-1,1]){
@@ -383,6 +389,11 @@ const roofTexture=new THREE.CanvasTexture(roofCanvas);roofTexture.wrapS=roofText
  for(const side of [-1,1]){const hinge=box('door-iron-hinge',[x+side*.30*scale,.92*scale,front+.105*scale],[.045*scale,.20*scale,.018*scale],mat('#332f29',.7,.18));hinge.castShadow=true;}
  for(const side of [-1,1])box('door-jamb',[x+side*.48*scale,.88*scale,front+.035*scale],[.13*scale,1.82*scale,.16*scale],stoneMat);
  box('door-lintel',[x,1.82*scale,front+.035*scale],[1.08*scale,.16*scale,.16*scale],stoneMat);
+ // Arco de pedras talhadas sobre a entrada: blocos radiais discretos, sem monumentalidade romana.
+ for(let n=0;n<9;n++){
+  const a=(n/8)*Math.PI,arch=box('door-arch-voussoir',[x+Math.cos(a)*.54*scale,(1.80+Math.sin(a)*.43)*scale,front+.125*scale],[.17*scale,.19*scale,.13*scale],cornerMats[(n+1)%cornerMats.length]);
+  arch.rotation.z=a+Math.PI/2;arch.castShadow=true;arch.receiveShadow=true;
+ }
  box('door-handle',[x+.22*scale,.84*scale,front+.09*scale],[.045*scale,.045*scale,.035*scale],mat('#b18a50',.55,.35));
  // Pequenas janelas profundas, sem vidro.
  for(const side of [-1,1]){
